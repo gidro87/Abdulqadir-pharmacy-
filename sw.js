@@ -1,4 +1,4 @@
-const CACHE = 'orders-app-v2'; // bump this after every update to index.html
+const CACHE = 'orders-app-v3'; // bump this after every update to index.html
 const SHARE_CACHE = 'shared-pdf-cache';
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', PDFJS + 'pdf.min.js', PDFJS + 'pdf.worker.min.js'];

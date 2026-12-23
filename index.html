@@ -37,18 +37,12 @@ input{font:inherit;border:1px solid #d6c2ec;border-radius:10px;padding:8px 10px;
 }
 header{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-radius:0 0 22px 22px}
 #listInfo2{margin:2px 0 10px;opacity:.9;font-size:14px}
-header .seg{display:flex;background:#ffffff26;border-radius:14px;padding:4px}
-header .seg button{flex:1;background:transparent;color:#fff;font-weight:700}
-header .seg button.on{background:#fff;color:#6b21a8}
-#note{background:#fffbeb;border-color:#fde68a;display:none}
 .item{display:block;border:1px solid #e9dcf5;border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
 .name{direction:ltr;text-align:right;font-size:17px}.name b{display:inline}.name .n{color:#94a3b8;font-size:13px;margin-left:6px}
 .exp{display:block;color:#b45309;font-size:13px}
 .prices{display:flex;gap:8px;margin:10px 0}
-.price{flex:1;border:1px solid #eef0f4;background:#f8fafc;border-radius:12px;padding:6px 10px;color:#475569}
+.price{flex:1;border:1px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:6px 10px;color:#4c1d95}
 .price small{display:block}.price strong{font-size:22px;direction:ltr;display:block;text-align:right}
-.price.on{background:#f5f3ff;border-color:#c4b5fd;color:#4c1d95}
-.badge{background:#fde68a;color:#713f12;border-radius:6px;padding:0 6px;font-size:12px;margin-right:6px}
 .qty{justify-content:flex-start;gap:8px}.qty button{width:44px;height:44px}.qty input{width:80px;font-size:18px;font-weight:700}
 .line{margin-right:auto;font-weight:700;color:#6b21a8}
 .stats{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;text-align:center}
@@ -59,10 +53,8 @@ body{padding-bottom:150px}#toast{bottom:145px}
 </head>
 <body>
 <header><h1 id="title">طلبيات دكتور عبدالقادر</h1><div id="listInfo2"></div>
-  <div class="seg" id="pay"><button data-v="cash">سعر الكاش (Cash)</button><button data-v="credit">سعر الآجل (Credit)</button></div>
 </header>
 <main>
-  <div class="card" id="note"></div>
   <div class="card">
     <div class="row">
       <label class="btn">📄 استيراد قائمة أسعار PDF<input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden></label>
@@ -100,11 +92,11 @@ body{padding-bottom:150px}#toast{bottom:145px}
 'use strict';
 const $ = (id) => document.getElementById(id);
 const KEY = 'aq-orders-v1';
-let state = { items: [], pay: 'cash', supplier: '', ceiling: '' }, undo = null;
+let state = { items: [], supplier: '', ceiling: '' }, undo = null;
 try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('تعذر الحفظ في الجهاز'); } };
 const fmt = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-const price = (i) => (state.pay === 'credit' && i.credit) ? i.credit : i.cash;
+const price = (i) => i.cash;
 const ordered = () => state.items.filter((i) => i.qty > 0);
 const total = () => ordered().reduce((s, i) => s + price(i) * i.qty, 0);
 const toNumber = (s) => parseFloat(String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '')) || 0;
@@ -141,7 +133,7 @@ function parseLine(line) {
   prices = prices.map(toNumber).filter((p) => p > 0);
   const name = words.join(' ').replace(/^(box|vial|amp|pcs|bottle|tube|strip|pack)\s+/i, '').replace(/\s+(box|vial|pcs)$/i, '').trim();
   if (!/[A-Za-z\u0621-\u064A]{2}/.test(name) || !prices.length) return null;
-  return { name, exp, cash: prices[0], credit: prices[1] || 0, qty: 0 };
+  return { name, exp, cash: prices[0], qty: 0 };
 }
 // Arabic is often stored letter by letter: read right to left and keep touching pieces together.
 function rtlLine(cells) {
@@ -215,15 +207,9 @@ function itemCard(item, i, inSummary) {
   name.append(el('b', '', item.name), el('span', 'n', '#' + (i + 1)));
   if (item.exp) name.append(el('span', 'exp', 'الانتهاء: ' + item.exp));
   const prices = el('div', 'prices');
-  const differs = item.credit && item.credit !== item.cash;
-  for (const [key, label, value] of [['cash', 'سعر الكاش', item.cash], ['credit', 'سعر الآجل', item.credit || item.cash]]) {
-    if (inSummary && key !== state.pay) continue;
-    const box = el('div', 'price' + (key === state.pay ? ' on' : ''));
-    const small = el('small', '', label);
-    if (differs && key === 'credit') small.append(el('span', 'badge', 'فرق سعر'));
-    box.append(small, el('strong', '', money(value)));
-    prices.append(box);
-  }
+  const box = el('div', 'price');
+  box.append(el('small', '', 'السعر'), el('strong', '', money(item.cash)));
+  prices.append(box);
   const q = el('div', 'qty');
   const btn = (label, cls, fn) => { const x = el('button', cls, label); x.onclick = fn; return x; };
   const input = el('input'); input.inputMode = 'numeric'; input.value = item.qty; input.onfocus = () => input.select();
@@ -243,20 +229,16 @@ function render() {
   if (matches.length > 200) $('list').append(`ظهر 200 من ${matches.length}، استخدم البحث`);
   $('title').textContent = state.supplier || 'طلبيات دكتور عبدالقادر';
   $('listInfo2').textContent = (state.date ? `تاريخ القائمة: ${state.date} • ` : '') + `${state.items.length} صنف`;
-  const diff = state.items.filter((i) => i.credit && i.credit !== i.cash).length;
-  $('note').style.display = diff ? 'block' : 'none';
-  $('note').textContent = `ملاحظة: ${diff} صنف سعر الآجل فيها مختلف عن الكاش، ومعلّمة بشارة "فرق سعر".`;
-  const t = total(), cap = toNumber($('ceiling').value), how = state.pay === 'cash' ? 'كاش' : 'آجل';
+  const t = total(), cap = toNumber($('ceiling').value);
   $('total').textContent = `${money(t)} ج.س`;
   $('total').className = cap && t > cap ? 'over' : '';
-  $('totalLabel').textContent = cap ? `المتبقي ${money(cap - t)}` : `الإجمالي (${how})`;
+  $('totalLabel').textContent = cap ? `المتبقي ${money(cap - t)}` : 'الإجمالي';
   $('count').textContent = ordered().length;
   $('units').textContent = ordered().reduce((n, i) => n + i.qty, 0);
   $('undoBtn').disabled = !undo;
-  for (const b of $('pay').children) b.classList.toggle('on', b.dataset.v === state.pay);
   for (const b of $('filter').children) b.classList.toggle('on', (b.dataset.v === 'sel') === onlySelected);
   $('summary').replaceChildren(...all.filter(([item]) => item.qty > 0).map(([item, i]) => itemCard(item, i, true)));
-  $('sumTotal').textContent = `الإجمالي (${how}): ${money(t)} ج.س`;
+  $('sumTotal').textContent = `الإجمالي: ${money(t)} ج.س`;
 }
 for (const b of $('filter').children) b.onclick = () => { onlySelected = b.dataset.v === 'sel'; render(); };
 
@@ -279,7 +261,7 @@ function fitToCeiling() {
 function orderText() {
   const lines = ordered().map((i, n) => `${n + 1}. ${i.name} — ${i.qty}`);
   return ['*طلبية صيدلية د. عبدالقادر الصديق*', state.supplier && `إلى: ${state.supplier}`,
-    `التاريخ: ${new Date().toLocaleDateString('en-GB')}`, `الدفع: ${state.pay === 'cash' ? 'كاش' : 'آجل'}`, '', ...lines, '',
+    `التاريخ: ${new Date().toLocaleDateString('en-GB')}`, '', ...lines, '',
     `الإجمالي التقديري: ${fmt(total())}`].filter((l) => l !== false && l !== undefined).join('\n');
 }
 function requireOrder() { if (!ordered().length) { toast('الطلبية فارغة'); return false; } return true; }
@@ -291,7 +273,7 @@ $('printBtn').onclick = () => {
   const table = el('table');
   table.append(tr(['#', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'], 'th'), ...ordered().map((i, n) => tr([n + 1, i.name, i.qty, fmt(price(i)), fmt(price(i) * i.qty)])));
   $('print').replaceChildren(el('h2', '', 'طلبية صيدلية د. عبدالقادر الصديق'),
-    el('p', '', `${state.supplier ? 'المورد: ' + state.supplier + ' — ' : ''}${new Date().toLocaleDateString('en-GB')} — ${state.pay === 'cash' ? 'كاش' : 'آجل'}`),
+    el('p', '', `${state.supplier ? 'المورد: ' + state.supplier + ' — ' : ''}${new Date().toLocaleDateString('en-GB')}`),
     table, el('h3', '', 'الإجمالي: ' + fmt(total())));
   window.print();
 };
@@ -300,11 +282,10 @@ $('wipeBtn').onclick = () => { if (confirm('مسح قائمة الأسعار ك�
 $('addBtn').onclick = () => {
   const name = (prompt('اسم الصنف') || '').trim(); if (!name) return;
   const cash = toNumber(prompt('السعر') || ''); if (!cash) return toast('السعر غير صحيح');
-  state.items.unshift({ name, cash, credit: 0, qty: 1 }); undo = null; save(); render();
+  state.items.unshift({ name, cash, qty: 1 }); undo = null; save(); render();
 };
 $('fitBtn').onclick = fitToCeiling;
 $('undoBtn').onclick = () => { if (!undo) return; state.items.forEach((i, n) => i.qty = undo[n] || 0); undo = null; save(); render(); };
-for (const b of $('pay').children) b.onclick = () => { state.pay = b.dataset.v; save(); render(); };
 for (const id of ['supplier', 'ceiling']) { $(id).value = state[id]; $(id).oninput = () => { state[id] = $(id).value; save(); render(); }; }
 $('search').oninput = render;
 $('summaryBtn').onclick = () => $('modal').classList.add('open');
