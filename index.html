@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b21a8">
+<title>طلبيات دكتور عبدالقادر</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#faf7fd;color:#22152e;padding-bottom:90px}
+header{background:#6b21a8;color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:19px}header small{opacity:.85}
+main{max-width:720px;margin:auto;padding:12px 16px}
+.card{background:#fff;border:1px solid #e9dcf5;border-radius:14px;padding:12px;margin-bottom:10px}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:9px 14px;background:#6b21a8;color:#fff;cursor:pointer;display:inline-block}
+button.alt,.btn.alt{background:#f1e8fb;color:#6b21a8}button.danger{background:#fde8e8;color:#b91c1c}
+button:disabled{opacity:.45}
+input{font:inherit;border:1px solid #d6c2ec;border-radius:10px;padding:8px 10px;width:100%;background:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:120px}
+.item{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #f0e8f8;padding:8px 0}
+.name{flex:1;min-width:0;overflow-wrap:anywhere}.name b{display:block;font-weight:600}.name small{color:#6b5b7b}
+.qty{display:flex;align-items:center;gap:4px}.qty button{width:34px;height:34px;padding:0;font-size:18px}
+.qty input{width:56px;text-align:center;padding:6px 2px}
+.seg button{background:#f1e8fb;color:#6b21a8}.seg button.on{background:#6b21a8;color:#fff}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #6b21a8;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.over{color:#b91c1c;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(30,10,45,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px}
+#toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#22152e;color:#fff;border-radius:10px;padding:8px 14px;display:none;z-index:9;max-width:92vw}
+#print{display:none}
+@media print{
+  body{background:#fff;padding:0}body>*{display:none!important}#print{display:block!important}
+  #print table{width:100%;border-collapse:collapse}#print td,#print th{border:1px solid #444;padding:6px;text-align:right}
+}
+</style>
+</head>
+<body>
+<header><h1>طلبيات دكتور عبدالقادر</h1><small>صيدلية د. عبدالقادر الصديق</small></header>
+<main>
+  <div class="card">
+    <div class="row">
+      <label class="btn">📄 استيراد قائمة أسعار PDF<input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden></label>
+      <button class="alt" id="addBtn">+ صنف يدوي</button>
+      <button class="danger" id="wipeBtn">مسح القائمة</button>
+    </div>
+    <small id="listInfo"></small>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div class="seg row" id="pay"><button data-v="cash">كاش</button><button data-v="credit">آجل</button></div>
+      <input class="grow" id="supplier" placeholder="اسم المورد / الشركة">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input class="grow" id="ceiling" inputmode="decimal" placeholder="سقف الميزانية">
+      <button id="fitBtn">ضبط على السقف</button>
+      <button class="alt" id="undoBtn" disabled>تراجع</button>
+    </div>
+  </div>
+  <input id="search" placeholder="🔍 ابحث عن صنف">
+  <div class="card" style="margin-top:10px" id="list"></div>
+</main>
+<div class="bar"><div><div id="total"></div><small id="count"></small></div><button id="summaryBtn">ملخص الطلبية</button></div>
+<div class="modal" id="modal"><div class="sheet">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">ملخص الطلبية</h3><button class="alt" id="closeBtn">إغلاق</button></div>
+  <div id="summary"></div>
+  <h3 id="sumTotal"></h3>
+  <div class="row"><button id="copyBtn">نسخ للواتساب</button><button class="alt" id="waBtn">إرسال واتساب</button><button class="alt" id="printBtn">طباعة</button><button class="danger" id="clearBtn">تفريغ الطلبية</button></div>
+</div></div>
+<div id="toast"></div>
+<div id="print"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const KEY = 'aq-orders-v1';
+let state = { items: [], pay: 'cash', supplier: '', ceiling: '' }, undo = null;
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('تعذر الحفظ في الجهاز'); } };
+const fmt = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const price = (i) => (state.pay === 'credit' && i.credit) ? i.credit : i.cash;
+const ordered = () => state.items.filter((i) => i.qty > 0);
+const total = () => ordered().reduce((s, i) => s + price(i) * i.qty, 0);
+const toNumber = (s) => parseFloat(String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '')) || 0;
+let toastTimer;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3500); }
+
+/* ---------- price list parser ---------- */
+const NUM = /^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+(\.\d+)?$/;
+const DATE = /^\d{1,2}[\/.-]\d{2,4}$|^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/;
+function parseLine(cells) {
+  const tokens = cells.join(' ').split(/\s+/).filter((t) => t && !DATE.test(t));
+  const head = [], tail = [];
+  while (tokens.length && NUM.test(tokens[0])) head.push(toNumber(tokens.shift()));
+  while (tokens.length && NUM.test(tokens[tokens.length - 1])) tail.unshift(toNumber(tokens.pop()));
+  const name = tokens.join(' ').trim();
+  if (!/[A-Za-z\u0621-\u064A]{2}/.test(name)) return null;
+  // Prices sit at one end of the row; a lone number at the other end is the serial number.
+  let prices = tail.length ? tail : head;
+  if (tail.length && head.length > 1) prices = head;
+  prices = prices.filter((p) => p > 0);
+  if (!prices.length) return null;
+  return { name, cash: prices[0], credit: prices[1] || 0, qty: 0 };
+}
+async function parsePdf(file) {
+  if (!window.pdfjsLib) throw new Error('قارئ PDF لم يحمّل، افتح التطبيق مرة مع الإنترنت');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  const items = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const rows = [];
+    for (const t of (await (await pdf.getPage(p)).getTextContent()).items) {
+      if (!t.str.trim()) continue;
+      const y = t.transform[5];
+      let row = rows.find((r) => Math.abs(r.y - y) < 3);
+      if (!row) rows.push(row = { y, cells: [] });
+      row.cells.push({ x: t.transform[4], s: t.str });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows) {
+      const item = parseLine(r.cells.sort((a, b) => a.x - b.x).map((c) => c.s));
+      if (item) items.push(item);
+    }
+  }
+  return items;
+}
+async function importFile(file) {
+  if (!file) return;
+  toast('جاري قراءة الملف...');
+  try {
+    const items = await parsePdf(file);
+    if (!items.length) return toast('لم أجد أصنافاً. لو الملف صورة ممسوحة فلا يمكن قراءته');
+    if (ordered().length && !confirm('سيتم استبدال القائمة والطلبية الحالية. متابعة؟')) return;
+    state.items = items; undo = null; save(); render();
+    toast(`تم استيراد ${items.length} صنف. راجع الأسعار`);
+  } catch (e) { toast('تعذر قراءة الملف: ' + e.message); }
+}
+$('pdfInput').addEventListener('change', async (e) => { await importFile(e.target.files[0]); e.target.value = ''; });
+
+/* ---------- screens ---------- */
+function setQty(i, q) { state.items[i].qty = Math.max(0, Math.round(q) || 0); save(); render(); }
+function itemRow(item, i, inSummary) {
+  const row = document.createElement('div'); row.className = 'item';
+  const name = document.createElement('div'); name.className = 'name';
+  const b = document.createElement('b'); b.textContent = item.name;
+  const s = document.createElement('small');
+  s.textContent = fmt(price(item)) + (inSummary ? ` × ${item.qty} = ${fmt(price(item) * item.qty)}` : '');
+  name.append(b, s);
+  const q = document.createElement('div'); q.className = 'qty';
+  const btn = (label, cls, fn) => { const x = document.createElement('button'); x.textContent = label; x.className = cls; x.onclick = fn; return x; };
+  const input = document.createElement('input'); input.inputMode = 'numeric'; input.value = item.qty || ''; input.placeholder = '0';
+  input.onchange = () => setQty(i, toNumber(input.value));
+  q.append(btn('−', 'alt', () => setQty(i, item.qty - 1)), input, btn('+', '', () => setQty(i, item.qty + 1)));
+  if (inSummary) q.append(btn('✕', 'danger', () => setQty(i, 0)));
+  row.append(name, q);
+  return row;
+}
+function render() {
+  const term = $('search').value.trim().toLowerCase();
+  const matches = state.items.map((item, i) => [item, i]).filter(([item]) => item.name.toLowerCase().includes(term));
+  $('list').replaceChildren(...matches.slice(0, 200).map(([item, i]) => itemRow(item, i, false)));
+  if (!matches.length) $('list').textContent = state.items.length ? 'لا توجد نتيجة' : 'القائمة فارغة. استورد ملف PDF أو أضف صنفاً.';
+  if (matches.length > 200) $('list').append(`ظهر 200 من ${matches.length}، استخدم البحث`);
+  $('listInfo').textContent = `${state.items.length} صنف في القائمة`;
+  const t = total(), cap = toNumber($('ceiling').value);
+  $('total').textContent = `الإجمالي: ${fmt(t)}`;
+  $('total').className = cap && t > cap ? 'over' : '';
+  $('count').textContent = `${ordered().length} صنف مطلوب${cap ? ` • المتبقي ${fmt(cap - t)}` : ''}`;
+  $('undoBtn').disabled = !undo;
+  for (const b of $('pay').children) b.classList.toggle('on', b.dataset.v === state.pay);
+  $('summary').replaceChildren(...state.items.map((item, i) => item.qty > 0 ? itemRow(item, i, true) : null).filter(Boolean));
+  $('sumTotal').textContent = `الإجمالي (${state.pay === 'cash' ? 'كاش' : 'آجل'}): ${fmt(t)}`;
+}
+
+/* ---------- actions ---------- */
+// Lower the largest quantities first, keeping at least one of each; drop lines only if still needed.
+function fitToCeiling() {
+  const cap = toNumber($('ceiling').value);
+  if (!cap) return toast('أدخل سقف الميزانية');
+  if (total() <= cap) return toast('الطلبية داخل السقف');
+  undo = state.items.map((i) => i.qty);
+  let t = total();
+  while (t > cap) {
+    const many = ordered().filter((i) => i.qty > 1);
+    const item = many.length ? many.reduce((a, b) => b.qty > a.qty || (b.qty === a.qty && price(b) > price(a)) ? b : a)
+      : ordered().reduce((a, b) => price(b) > price(a) ? b : a);
+    item.qty--; t -= price(item);
+  }
+  save(); render(); toast('تم الضبط على السقف');
+}
+function orderText() {
+  const lines = ordered().map((i, n) => `${n + 1}. ${i.name} — ${i.qty}`);
+  return ['*طلبية صيدلية د. عبدالقادر الصديق*', state.supplier && `إلى: ${state.supplier}`,
+    `التاريخ: ${new Date().toLocaleDateString('en-GB')}`, `الدفع: ${state.pay === 'cash' ? 'كاش' : 'آجل'}`, '', ...lines, '',
+    `الإجمالي التقديري: ${fmt(total())}`].filter((l) => l !== false && l !== undefined).join('\n');
+}
+function requireOrder() { if (!ordered().length) { toast('الطلبية فارغة'); return false; } return true; }
+$('copyBtn').onclick = async () => { if (!requireOrder()) return; try { await navigator.clipboard.writeText(orderText()); toast('تم النسخ'); } catch (e) { prompt('انسخ النص', orderText()); } };
+$('waBtn').onclick = () => { if (requireOrder()) window.open('https://wa.me/?text=' + encodeURIComponent(orderText()), '_blank'); };
+$('printBtn').onclick = () => {
+  if (!requireOrder()) return;
+  const el = (tag, text) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; return x; };
+  const tr = (cells, tag = 'td') => { const r = el('tr'); r.append(...cells.map((c) => el(tag, c))); return r; };
+  const table = el('table');
+  table.append(tr(['#', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'], 'th'), ...ordered().map((i, n) => tr([n + 1, i.name, i.qty, fmt(price(i)), fmt(price(i) * i.qty)])));
+  $('print').replaceChildren(el('h2', 'طلبية صيدلية د. عبدالقادر الصديق'),
+    el('p', `${state.supplier ? 'المورد: ' + state.supplier + ' — ' : ''}${new Date().toLocaleDateString('en-GB')} — ${state.pay === 'cash' ? 'كاش' : 'آجل'}`),
+    table, el('h3', 'الإجمالي: ' + fmt(total())));
+  window.print();
+};
+$('clearBtn').onclick = () => { if (confirm('تفريغ كل الكميات؟')) { state.items.forEach((i) => i.qty = 0); undo = null; save(); render(); } };
+$('wipeBtn').onclick = () => { if (confirm('مسح قائمة الأسعار كلها؟')) { state.items = []; undo = null; save(); render(); } };
+$('addBtn').onclick = () => {
+  const name = (prompt('اسم الصنف') || '').trim(); if (!name) return;
+  const cash = toNumber(prompt('السعر') || ''); if (!cash) return toast('السعر غير صحيح');
+  state.items.unshift({ name, cash, credit: 0, qty: 1 }); undo = null; save(); render();
+};
+$('fitBtn').onclick = fitToCeiling;
+$('undoBtn').onclick = () => { if (!undo) return; state.items.forEach((i, n) => i.qty = undo[n] || 0); undo = null; save(); render(); };
+for (const b of $('pay').children) b.onclick = () => { state.pay = b.dataset.v; save(); render(); };
+for (const id of ['supplier', 'ceiling']) { $(id).value = state[id]; $(id).oninput = () => { state[id] = $(id).value; save(); render(); }; }
+$('search').oninput = render;
+$('summaryBtn').onclick = () => $('modal').classList.add('open');
+$('closeBtn').onclick = () => $('modal').classList.remove('open');
+$('modal').onclick = (e) => { if (e.target === $('modal')) $('modal').classList.remove('open'); };
+render();
+
+/* ---------- PWA: offline + PDF shared from WhatsApp ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+window.addEventListener('load', async () => {
+  if (new URLSearchParams(location.search).get('shared') !== 'true') return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const cache = await caches.open('shared-pdf-cache');
+    const res = await cache.match('/shared-pdf');
+    if (!res) return toast('لم يصل الملف، جرّب المشاركة مرة أخرى');
+    const name = decodeURIComponent(res.headers.get('X-File-Name') || 'shared.pdf');
+    const file = new File([await res.blob()], name, { type: 'application/pdf' });
+    await cache.delete('/shared-pdf');
+    const dt = new DataTransfer(); dt.items.add(file);
+    $('pdfInput').files = dt.files;
+    $('pdfInput').dispatchEvent(new Event('change'));
+  } catch (e) { toast('تعذر فتح الملف المشارك'); }
+});
+</script>
+</body>
+</html>
