@@ -1,10 +1,10 @@
-const CACHE = 'orders-app-v1'; // bump this after every update to index.html
+const CACHE = 'orders-app-v2'; // bump this after every update to index.html
 const SHARE_CACHE = 'shared-pdf-cache';
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', PDFJS + 'pdf.min.js', PDFJS + 'pdf.worker.min.js'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -45,8 +45,14 @@ async function cacheFirst(req, url) {
   const own = url.origin === self.location.origin;
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req, { ignoreSearch: own });
-  if (hit) return hit;
-  const res = await fetch(req);
+  if (hit && !own) return hit;
+  let res;
+  try {
+    res = await fetch(req, own ? { cache: 'no-cache' } : undefined);
+  } catch (err) {
+    if (hit) return hit;
+    throw err;
+  }
   // Also keep libraries from CDNs (PDF.js, fonts) so the app works offline.
   if (res.ok || res.type === 'opaque') cache.put(req, res.clone()).catch(() => {});
   return res;

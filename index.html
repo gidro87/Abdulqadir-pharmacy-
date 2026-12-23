@@ -35,39 +35,63 @@ input{font:inherit;border:1px solid #d6c2ec;border-radius:10px;padding:8px 10px;
   body{background:#fff;padding:0}body>*{display:none!important}#print{display:block!important}
   #print table{width:100%;border-collapse:collapse}#print td,#print th{border:1px solid #444;padding:6px;text-align:right}
 }
+header{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-radius:0 0 22px 22px}
+#listInfo2{margin:2px 0 10px;opacity:.9;font-size:14px}
+header .seg{display:flex;background:#ffffff26;border-radius:14px;padding:4px}
+header .seg button{flex:1;background:transparent;color:#fff;font-weight:700}
+header .seg button.on{background:#fff;color:#6b21a8}
+#note{background:#fffbeb;border-color:#fde68a;display:none}
+.item{display:block;border:1px solid #e9dcf5;border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
+.name{direction:ltr;text-align:right;font-size:17px}.name b{display:inline}.name .n{color:#94a3b8;font-size:13px;margin-left:6px}
+.exp{display:block;color:#b45309;font-size:13px}
+.prices{display:flex;gap:8px;margin:10px 0}
+.price{flex:1;border:1px solid #eef0f4;background:#f8fafc;border-radius:12px;padding:6px 10px;color:#475569}
+.price small{display:block}.price strong{font-size:22px;direction:ltr;display:block;text-align:right}
+.price.on{background:#f5f3ff;border-color:#c4b5fd;color:#4c1d95}
+.badge{background:#fde68a;color:#713f12;border-radius:6px;padding:0 6px;font-size:12px;margin-right:6px}
+.qty{justify-content:flex-start;gap:8px}.qty button{width:44px;height:44px}.qty input{width:80px;font-size:18px;font-weight:700}
+.line{margin-right:auto;font-weight:700;color:#6b21a8}
+.stats{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;text-align:center}
+.stats b{display:block;font-size:19px}.stats small{color:#64748b}
+.bar{display:block}.bar>button{width:100%}
+body{padding-bottom:150px}#toast{bottom:145px}
 </style>
 </head>
 <body>
-<header><h1>طلبيات دكتور عبدالقادر</h1><small>صيدلية د. عبدالقادر الصديق</small></header>
+<header><h1 id="title">طلبيات دكتور عبدالقادر</h1><div id="listInfo2"></div>
+  <div class="seg" id="pay"><button data-v="cash">سعر الكاش (Cash)</button><button data-v="credit">سعر الآجل (Credit)</button></div>
+</header>
 <main>
+  <div class="card" id="note"></div>
   <div class="card">
     <div class="row">
       <label class="btn">📄 استيراد قائمة أسعار PDF<input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden></label>
       <button class="alt" id="addBtn">+ صنف يدوي</button>
       <button class="danger" id="wipeBtn">مسح القائمة</button>
     </div>
-    <small id="listInfo"></small>
-  </div>
-  <div class="card">
-    <div class="row">
-      <div class="seg row" id="pay"><button data-v="cash">كاش</button><button data-v="credit">آجل</button></div>
-      <input class="grow" id="supplier" placeholder="اسم المورد / الشركة">
-    </div>
+    <div class="row" style="margin-top:8px"><input id="supplier" placeholder="اسم الشركة / المورد"></div>
     <div class="row" style="margin-top:8px">
       <input class="grow" id="ceiling" inputmode="decimal" placeholder="سقف الميزانية">
       <button id="fitBtn">ضبط على السقف</button>
       <button class="alt" id="undoBtn" disabled>تراجع</button>
     </div>
   </div>
-  <input id="search" placeholder="🔍 ابحث عن صنف">
-  <div class="card" style="margin-top:10px" id="list"></div>
+  <input id="search" placeholder="🔍 ابحث باسم الصنف">
+  <div class="row" style="margin:10px 0">
+    <div class="seg row grow" id="filter"><button data-v="all" class="on">الكل</button><button data-v="sel">المختارة فقط</button></div>
+    <button class="danger" id="clearBtn">تصفير الكميات</button>
+  </div>
+  <div id="list"></div>
 </main>
-<div class="bar"><div><div id="total"></div><small id="count"></small></div><button id="summaryBtn">ملخص الطلبية</button></div>
+<div class="bar">
+  <div class="stats"><div><small>الأصناف المختارة</small><b id="count"></b></div><div><small>إجمالي الكمية</small><b id="units"></b></div><div><small id="totalLabel"></small><b id="total"></b></div></div>
+  <button id="summaryBtn">عرض ملخص الطلبية</button>
+</div>
 <div class="modal" id="modal"><div class="sheet">
   <div class="row" style="justify-content:space-between"><h3 style="margin:0">ملخص الطلبية</h3><button class="alt" id="closeBtn">إغلاق</button></div>
   <div id="summary"></div>
   <h3 id="sumTotal"></h3>
-  <div class="row"><button id="copyBtn">نسخ للواتساب</button><button class="alt" id="waBtn">إرسال واتساب</button><button class="alt" id="printBtn">طباعة</button><button class="danger" id="clearBtn">تفريغ الطلبية</button></div>
+  <div class="row"><button id="copyBtn">نسخ للواتساب</button><button class="alt" id="waBtn">إرسال واتساب</button><button class="alt" id="printBtn">طباعة</button></div>
 </div></div>
 <div id="toast"></div>
 <div id="print"></div>
@@ -88,27 +112,58 @@ let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3500); }
 
 /* ---------- price list parser ---------- */
+const DATE = /\b(?:\d{1,2}[\/-]\d{1,2}[\/-](?:\d{4}|\d{2})|\d{1,2}[\/-]20\d{2}|20\d{2}[\/-]\d{1,2}(?:[\/-]\d{1,2})?)\b/;
+const MONEY = /^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+\.\d{1,2}$/; // has thousands or decimals
 const NUM = /^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+(\.\d+)?$/;
-const DATE = /^\d{1,2}[\/.-]\d{2,4}$|^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/;
-function parseLine(cells) {
-  const tokens = cells.join(' ').split(/\s+/).filter((t) => t && !DATE.test(t));
+// PDFs often break "7,150.00" into pieces, sometimes in reverse order: glue them back.
+function fixNumbers(t) {
+  return t.normalize('NFKC')
+    .replace(/(?<![\d.,])(\d{2}) \. (\d{3}) , (\d{1,3})(?![\d.,])/g, '$3,$2.$1')
+    .replace(/(?<![\d.,])00 \. (\d{1,3})(?![\d,]|\.\d)/g, '$1.00')
+    .replace(/(\d) ?, ?(?=\d{3}(?!\d))/g, '$1,')
+    .replace(/(\d) ?\. ?(?=\d{2}(?![\d.]))/g, '$1.')
+    .replace(/(\d) ?([\/-]) ?(?=\d)/g, '$1$2')
+    .replace(/(^| )00 ?\.(?= |$)/g, ' ');
+}
+function parseLine(line) {
+  let text = fixNumbers(line);
+  const exp = (text.match(DATE) || [''])[0];
+  if (exp) text = text.replace(exp, ' ');
+  const tokens = text.split(/\s+/).filter(Boolean);
   const head = [], tail = [];
-  while (tokens.length && NUM.test(tokens[0])) head.push(toNumber(tokens.shift()));
-  while (tokens.length && NUM.test(tokens[tokens.length - 1])) tail.unshift(toNumber(tokens.pop()));
-  const name = tokens.join(' ').trim();
-  if (!/[A-Za-z\u0621-\u064A]{2}/.test(name)) return null;
-  // Prices sit at one end of the row; a lone number at the other end is the serial number.
-  let prices = tail.length ? tail : head;
-  if (tail.length && head.length > 1) prices = head;
-  prices = prices.filter((p) => p > 0);
-  if (!prices.length) return null;
-  return { name, cash: prices[0], credit: prices[1] || 0, qty: 0 };
+  while (tokens.length && NUM.test(tokens[0])) head.push(tokens.shift());
+  while (tokens.length && NUM.test(tokens[tokens.length - 1])) tail.unshift(tokens.pop());
+  // Money written with decimals/thousands is a price wherever it sits; plain integers are then item codes.
+  const money = [];
+  const words = tokens.filter((t) => { if (/^\d{1,3}(,\d{3})*\.\d{2}$|^\d{1,3}(,\d{3})+$/.test(t)) { money.push(t); return false; } return true; });
+  let prices = [...head.filter((t) => MONEY.test(t)), ...money, ...tail.filter((t) => MONEY.test(t))];
+  if (!prices.length) prices = tail.length && !(head.length === 1 && tail.length === 0) ? tail : head;
+  prices = prices.map(toNumber).filter((p) => p > 0);
+  const name = words.join(' ').replace(/^(box|vial|amp|pcs|bottle|tube|strip|pack)\s+/i, '').replace(/\s+(box|vial|pcs)$/i, '').trim();
+  if (!/[A-Za-z\u0621-\u064A]{2}/.test(name) || !prices.length) return null;
+  return { name, exp, cash: prices[0], credit: prices[1] || 0, qty: 0 };
+}
+// Arabic is often stored letter by letter: read right to left and keep touching pieces together.
+function rtlLine(cells) {
+  let line = '', left = null;
+  for (let k = cells.length - 1; k >= 0; k--) {
+    const c = cells[k];
+    line += (left !== null && left - (c.x + c.w) > 1.5 ? ' ' : '') + c.s;
+    left = c.x;
+  }
+  return line;
+}
+// Company name and list date from the page header.
+function findCompany(lines, fileName) {
+  const hit = lines.find((l) => /شركة|مؤسسة|للأدوية|\b(pharma\w*|ltd|co\.|company|trading|medical)\b/i.test(l));
+  if (hit) return hit.replace(DATE, '').replace(/(قائمة|كشف)\s+(ال)?أسعار|price\s*list|تاريخ[^\s]*/gi, '').replace(/[:\-|•]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return fileName.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
 }
 async function parsePdf(file) {
   if (!window.pdfjsLib) throw new Error('قارئ PDF لم يحمّل، افتح التطبيق مرة مع الإنترنت');
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
-  const items = [];
+  const items = [], header = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const rows = [];
     for (const t of (await (await pdf.getPage(p)).getTextContent()).items) {
@@ -116,63 +171,94 @@ async function parsePdf(file) {
       const y = t.transform[5];
       let row = rows.find((r) => Math.abs(r.y - y) < 3);
       if (!row) rows.push(row = { y, cells: [] });
-      row.cells.push({ x: t.transform[4], s: t.str });
+      row.cells.push({ x: t.transform[4], w: t.width, s: t.str });
     }
     rows.sort((a, b) => b.y - a.y);
     for (const r of rows) {
-      const item = parseLine(r.cells.sort((a, b) => a.x - b.x).map((c) => c.s));
+      r.cells.sort((a, b) => a.x - b.x);
+      // Pieces that touch each other belong to one word or number.
+      let line = '', end = null;
+      for (const c of r.cells) { line += (end !== null && c.x - end > 1 ? ' ' : '') + c.s; end = c.x + c.w; }
+      const item = parseLine(line);
       if (item) items.push(item);
+      if (p === 1 && !items.length) {
+        const arabic = /[\u0600-\u06FF\uFB50-\uFEFF]/.test(line);
+        header.push((arabic ? rtlLine(r.cells) : line).normalize('NFKC'));
+      }
     }
   }
-  return items;
+  const date = header.map((l) => (fixNumbers(l).match(DATE) || [''])[0]).find(Boolean) || '';
+  return { items, company: findCompany(header, file.name), date };
 }
 async function importFile(file) {
   if (!file) return;
   toast('جاري قراءة الملف...');
   try {
-    const items = await parsePdf(file);
+    const { items, company, date } = await parsePdf(file);
     if (!items.length) return toast('لم أجد أصنافاً. لو الملف صورة ممسوحة فلا يمكن قراءته');
     if (ordered().length && !confirm('سيتم استبدال القائمة والطلبية الحالية. متابعة؟')) return;
-    state.items = items; undo = null; save(); render();
+    state.items = items; state.supplier = company; state.date = date; $('supplier').value = company;
+    undo = null; save(); render();
     toast(`تم استيراد ${items.length} صنف. راجع الأسعار`);
   } catch (e) { toast('تعذر قراءة الملف: ' + e.message); }
 }
 $('pdfInput').addEventListener('change', async (e) => { await importFile(e.target.files[0]); e.target.value = ''; });
 
 /* ---------- screens ---------- */
+let onlySelected = false;
 function setQty(i, q) { state.items[i].qty = Math.max(0, Math.round(q) || 0); save(); render(); }
-function itemRow(item, i, inSummary) {
-  const row = document.createElement('div'); row.className = 'item';
-  const name = document.createElement('div'); name.className = 'name';
-  const b = document.createElement('b'); b.textContent = item.name;
-  const s = document.createElement('small');
-  s.textContent = fmt(price(item)) + (inSummary ? ` × ${item.qty} = ${fmt(price(item) * item.qty)}` : '');
-  name.append(b, s);
-  const q = document.createElement('div'); q.className = 'qty';
-  const btn = (label, cls, fn) => { const x = document.createElement('button'); x.textContent = label; x.className = cls; x.onclick = fn; return x; };
-  const input = document.createElement('input'); input.inputMode = 'numeric'; input.value = item.qty || ''; input.placeholder = '0';
+function el(tag, cls, text) { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }
+const money = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function itemCard(item, i, inSummary) {
+  const card = el('div', 'item');
+  const name = el('div', 'name');
+  name.append(el('b', '', item.name), el('span', 'n', '#' + (i + 1)));
+  if (item.exp) name.append(el('span', 'exp', 'الانتهاء: ' + item.exp));
+  const prices = el('div', 'prices');
+  const differs = item.credit && item.credit !== item.cash;
+  for (const [key, label, value] of [['cash', 'سعر الكاش', item.cash], ['credit', 'سعر الآجل', item.credit || item.cash]]) {
+    if (inSummary && key !== state.pay) continue;
+    const box = el('div', 'price' + (key === state.pay ? ' on' : ''));
+    const small = el('small', '', label);
+    if (differs && key === 'credit') small.append(el('span', 'badge', 'فرق سعر'));
+    box.append(small, el('strong', '', money(value)));
+    prices.append(box);
+  }
+  const q = el('div', 'qty');
+  const btn = (label, cls, fn) => { const x = el('button', cls, label); x.onclick = fn; return x; };
+  const input = el('input'); input.inputMode = 'numeric'; input.value = item.qty; input.onfocus = () => input.select();
   input.onchange = () => setQty(i, toNumber(input.value));
   q.append(btn('−', 'alt', () => setQty(i, item.qty - 1)), input, btn('+', '', () => setQty(i, item.qty + 1)));
   if (inSummary) q.append(btn('✕', 'danger', () => setQty(i, 0)));
-  row.append(name, q);
-  return row;
+  q.append(el('span', 'line', item.qty ? money(price(item) * item.qty) : '—'));
+  card.append(name, prices, q);
+  return card;
 }
 function render() {
   const term = $('search').value.trim().toLowerCase();
-  const matches = state.items.map((item, i) => [item, i]).filter(([item]) => item.name.toLowerCase().includes(term));
-  $('list').replaceChildren(...matches.slice(0, 200).map(([item, i]) => itemRow(item, i, false)));
+  const all = state.items.map((item, i) => [item, i]);
+  const matches = all.filter(([item]) => (!onlySelected || item.qty > 0) && item.name.toLowerCase().includes(term));
+  $('list').replaceChildren(...matches.slice(0, 200).map(([item, i]) => itemCard(item, i, false)));
   if (!matches.length) $('list').textContent = state.items.length ? 'لا توجد نتيجة' : 'القائمة فارغة. استورد ملف PDF أو أضف صنفاً.';
   if (matches.length > 200) $('list').append(`ظهر 200 من ${matches.length}، استخدم البحث`);
-  $('listInfo').textContent = `${state.items.length} صنف في القائمة`;
-  const t = total(), cap = toNumber($('ceiling').value);
-  $('total').textContent = `الإجمالي: ${fmt(t)}`;
+  $('title').textContent = state.supplier || 'طلبيات دكتور عبدالقادر';
+  $('listInfo2').textContent = (state.date ? `تاريخ القائمة: ${state.date} • ` : '') + `${state.items.length} صنف`;
+  const diff = state.items.filter((i) => i.credit && i.credit !== i.cash).length;
+  $('note').style.display = diff ? 'block' : 'none';
+  $('note').textContent = `ملاحظة: ${diff} صنف سعر الآجل فيها مختلف عن الكاش، ومعلّمة بشارة "فرق سعر".`;
+  const t = total(), cap = toNumber($('ceiling').value), how = state.pay === 'cash' ? 'كاش' : 'آجل';
+  $('total').textContent = `${money(t)} ج.س`;
   $('total').className = cap && t > cap ? 'over' : '';
-  $('count').textContent = `${ordered().length} صنف مطلوب${cap ? ` • المتبقي ${fmt(cap - t)}` : ''}`;
+  $('totalLabel').textContent = cap ? `المتبقي ${money(cap - t)}` : `الإجمالي (${how})`;
+  $('count').textContent = ordered().length;
+  $('units').textContent = ordered().reduce((n, i) => n + i.qty, 0);
   $('undoBtn').disabled = !undo;
   for (const b of $('pay').children) b.classList.toggle('on', b.dataset.v === state.pay);
-  $('summary').replaceChildren(...state.items.map((item, i) => item.qty > 0 ? itemRow(item, i, true) : null).filter(Boolean));
-  $('sumTotal').textContent = `الإجمالي (${state.pay === 'cash' ? 'كاش' : 'آجل'}): ${fmt(t)}`;
+  for (const b of $('filter').children) b.classList.toggle('on', (b.dataset.v === 'sel') === onlySelected);
+  $('summary').replaceChildren(...all.filter(([item]) => item.qty > 0).map(([item, i]) => itemCard(item, i, true)));
+  $('sumTotal').textContent = `الإجمالي (${how}): ${money(t)} ج.س`;
 }
+for (const b of $('filter').children) b.onclick = () => { onlySelected = b.dataset.v === 'sel'; render(); };
 
 /* ---------- actions ---------- */
 // Lower the largest quantities first, keeping at least one of each; drop lines only if still needed.
@@ -201,13 +287,12 @@ $('copyBtn').onclick = async () => { if (!requireOrder()) return; try { await na
 $('waBtn').onclick = () => { if (requireOrder()) window.open('https://wa.me/?text=' + encodeURIComponent(orderText()), '_blank'); };
 $('printBtn').onclick = () => {
   if (!requireOrder()) return;
-  const el = (tag, text) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; return x; };
-  const tr = (cells, tag = 'td') => { const r = el('tr'); r.append(...cells.map((c) => el(tag, c))); return r; };
+  const tr = (cells, tag = 'td') => { const r = el('tr'); r.append(...cells.map((c) => el(tag, '', c))); return r; };
   const table = el('table');
   table.append(tr(['#', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'], 'th'), ...ordered().map((i, n) => tr([n + 1, i.name, i.qty, fmt(price(i)), fmt(price(i) * i.qty)])));
-  $('print').replaceChildren(el('h2', 'طلبية صيدلية د. عبدالقادر الصديق'),
-    el('p', `${state.supplier ? 'المورد: ' + state.supplier + ' — ' : ''}${new Date().toLocaleDateString('en-GB')} — ${state.pay === 'cash' ? 'كاش' : 'آجل'}`),
-    table, el('h3', 'الإجمالي: ' + fmt(total())));
+  $('print').replaceChildren(el('h2', '', 'طلبية صيدلية د. عبدالقادر الصديق'),
+    el('p', '', `${state.supplier ? 'المورد: ' + state.supplier + ' — ' : ''}${new Date().toLocaleDateString('en-GB')} — ${state.pay === 'cash' ? 'كاش' : 'آجل'}`),
+    table, el('h3', '', 'الإجمالي: ' + fmt(total())));
   window.print();
 };
 $('clearBtn').onclick = () => { if (confirm('تفريغ كل الكميات؟')) { state.items.forEach((i) => i.qty = 0); undo = null; save(); render(); } };
